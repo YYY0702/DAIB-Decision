@@ -32,6 +32,12 @@ rejects:
 - expired events;
 - acknowledgements for a command other than the currently pending command.
 
+`DaibModuleStatus` exports the shared fault-bit constants used by all native
+producers. Producers report only states they own: FAST-LIVO2 reports geometric
+degeneracy/runtime, Explorer reports goal lifecycle/readiness, and EGO reports
+planning result/trajectory validity. Decision does not duplicate those
+detectors.
+
 ## Goal authorization invariant
 
 Execution is authorized only when:

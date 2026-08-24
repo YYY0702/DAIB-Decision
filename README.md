@@ -76,6 +76,7 @@ rosrun daib_decision mission_event.py takeoff_confirmed
 | `/daib_decision/event` | `DaibEvent` | goal, mission and fault edge events |
 | `/daib_decision/command` | `DaibDecisionCommand` | unique task-level action |
 | `/daib_decision/action_ack` | `DaibActionAck` | executor acknowledgement |
+| `/daib_decision/planner_result` | `DaibPlannerResult` | generation-bound planner outcome and trajectory validity |
 | `/daib_decision/state` | `DaibDecisionState` | traceable HFSM state |
 
 See [docs/INTEGRATION_CONTRACT.md](docs/INTEGRATION_CONTRACT.md) for source

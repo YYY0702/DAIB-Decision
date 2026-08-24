@@ -1,0 +1,24 @@
+decision_rate_hz: 20.0
+
+topics:
+  module_status: /daib_decision/module_status
+  event: /daib_decision/event
+  action_ack: /daib_decision/action_ack
+  command: /daib_decision/command
+  state: /daib_decision/state
+
+policy:
+  # Integration-compatible initial values. They are not validated flight-safety
+  # limits and must be tuned with SITL and measured end-to-end latency.
+  livo_timeout_s: 1.0
+  explorer_timeout_s: 2.5
+  planner_timeout_s: 1.0
+  px4_timeout_s: 1.0
+  peer_timeout_s: 3.0
+  command_validity_s: 2.0
+  action_ack_timeout_s: 2.0
+  action_min_hold_s: 0.5
+  planner_failure_limit: 3
+  blocked_before_escape: 2
+  require_px4: true
+  require_planner_during_explore: true

@@ -1,0 +1,10 @@
+# Discrete policy names are owned by Decision; individual numeric parameters
+# remain owned by their consuming module. Consumers must apply a profile
+# atomically and acknowledge the command.
+profiles:
+  NORMAL:
+    description: nominal exploration and planning limits
+  CONSERVATIVE:
+    description: shorter goals, known-free preference, conservative dynamics
+  OVERLOAD:
+    description: shed non-critical Explorer/PVBSM/visualization work

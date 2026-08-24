@@ -1,0 +1,14 @@
+<launch>
+  <arg name="require_px4" default="false"/>
+  <node pkg="daib_decision" type="daib_legacy_status_adapter_node"
+        name="daib_legacy_status_adapter" output="screen">
+    <rosparam command="load"
+              file="$(find daib_decision)/config/legacy_adapter.yaml"/>
+  </node>
+  <node pkg="daib_decision" type="daib_decision_node"
+        name="daib_decision" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find daib_decision)/config/decision_policy.yaml"/>
+    <param name="policy/require_px4" value="$(arg require_px4)"/>
+  </node>
+</launch>

@@ -1,0 +1,11 @@
+std_msgs/Header header
+
+uint64 decision_session
+uint64 mission_id
+uint8 mission_state
+uint8 execution_state
+uint8 health_state
+uint64 fault_mask
+uint64 authorized_generation
+uint64 pending_command_id
+string transition_summary

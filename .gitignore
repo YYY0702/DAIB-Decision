@@ -1,0 +1,9 @@
+/build/
+/build-*/
+/devel/
+/install/
+/logs/
+.DS_Store
+compile_commands.json
+__pycache__/
+*.pyc

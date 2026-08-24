@@ -1,0 +1,6 @@
+publish_rate_hz: 10.0
+livo_timeout_s: 1.0
+explorer_timeout_s: 2.5
+planner_input_timeout_s: 1.0
+lio_busy_threshold_ms: 25.0
+lio_overload_threshold_ms: 35.0

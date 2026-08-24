@@ -1,0 +1,7 @@
+<launch>
+  <arg name="policy" default="$(find daib_decision)/config/decision_policy.yaml"/>
+  <node pkg="daib_decision" type="daib_decision_node"
+        name="daib_decision" output="screen" required="true">
+    <rosparam command="load" file="$(arg policy)"/>
+  </node>
+</launch>

@@ -54,6 +54,7 @@ ActionCandidate EventArbiter::fromEvent(const Event &event, Action action,
   ActionCandidate candidate;
   candidate.action = action;
   candidate.target = target;
+  candidate.affected = event.affected;
   candidate.generation = event.generation;
   candidate.reason_mask = event.reason_mask;
   candidate.requires_ack = requires_ack;
@@ -142,8 +143,14 @@ ActionCandidate EventArbiter::select(const HealthSnapshot &snapshot,
         (explorer.fault_mask & EXPLORER_STALE) != 0)
     {
       ActionCandidate candidate;
-      candidate.action = Action::HOLD;
-      candidate.target = Source::PX4;
+      const bool recovery_authorized =
+          state.execution == ExecutionState::HOLD;
+      candidate.action = recovery_authorized ? Action::RECOVER_MODULE
+                                             : Action::HOLD;
+      candidate.target = recovery_authorized ? Source::SUPERVISOR
+                                             : Source::PX4;
+      candidate.affected = recovery_authorized ? Source::EXPLORER
+                                               : Source::UNKNOWN;
       candidate.reason_mask =
           !explorer_fresh ? EXPLORER_STALE : explorer.fault_mask;
       candidate.requires_ack = true;
@@ -162,8 +169,14 @@ ActionCandidate EventArbiter::select(const HealthSnapshot &snapshot,
            TRAJECTORY_INVALID)) != 0))
     {
       ActionCandidate candidate;
-      candidate.action = Action::HOLD;
-      candidate.target = Source::PX4;
+      const bool recovery_authorized =
+          state.execution == ExecutionState::HOLD;
+      candidate.action = recovery_authorized ? Action::RECOVER_MODULE
+                                             : Action::HOLD;
+      candidate.target = recovery_authorized ? Source::SUPERVISOR
+                                             : Source::PX4;
+      candidate.affected = recovery_authorized ? Source::PLANNER
+                                               : Source::UNKNOWN;
       candidate.reason_mask =
           !planner_fresh ? PLANNING_CLOUD_STALE : planner.fault_mask;
       if (planner.consecutive_failures >= policy.planner_failure_limit)

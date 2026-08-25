@@ -5,6 +5,8 @@ recovery:
   max_restart_attempts: 3
   stable_run_reset_s: 60.0
   shadow_ready_s: 3.0
+  graceful_stop_s: 2.0
+  terminate_stop_s: 1.0
 
 # The localization critical chain is deliberately excluded from transparent
 # in-flight respawn. It requires a safe PX4 state and a new localization
@@ -12,9 +14,10 @@ recovery:
 transparent_restart_allowed:
   explorer: true
   planner: true
-  pvbsm: true
-  loop_backend: true
-  visualization: true
   fast_livo2: false
   lidar_driver: false
   imu_driver: false
+
+# PVBSM currently runs inside the managed Explorer/LIVO processes, while the
+# Loop backend has no independent structured heartbeat. They therefore cannot
+# be restarted as independent Supervisor targets in this version.

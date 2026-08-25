@@ -15,6 +15,7 @@ uint16 PLANNER_SUCCESS=40
 uint16 PLANNER_FAILURE=41
 uint16 TRAJECTORY_INVALID=42
 uint16 MODULE_RECOVERED=60
+uint16 MODULE_PROCESS_EXITED=61
 uint16 OPERATOR_HOLD=80
 uint16 OPERATOR_RETURN_HOME=81
 uint16 OPERATOR_LAND=82
@@ -26,4 +27,5 @@ uint64 session
 uint64 sequence
 float32 valid_for_s
 uint64 generation
+uint8 affected_source
 uint64 reason_mask

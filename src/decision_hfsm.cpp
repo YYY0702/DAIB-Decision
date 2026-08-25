@@ -100,7 +100,11 @@ void DecisionHfsm::onAck(const DecisionCommand &command, const ActionAck &ack)
       state_.execution = ExecutionState::EXECUTE;
     }
     else if (command.action == Action::RECOVER_MODULE)
+    {
+      if (command.affected == Source::EXPLORER)
+        state_.authorized_generation = 0;
       state_.execution = ExecutionState::WAIT_GOAL;
+    }
   }
   if (ack.state == AckState::SUCCEEDED || ack.state == AckState::REJECTED ||
       ack.state == AckState::FAILED || ack.state == AckState::TIMED_OUT)

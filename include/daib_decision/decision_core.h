@@ -1,5 +1,7 @@
 #pragma once
 
+#include <map>
+
 #include "daib_decision/action_tracker.h"
 #include "daib_decision/decision_hfsm.h"
 #include "daib_decision/event_arbiter.h"
@@ -34,7 +36,10 @@ private:
   Action last_action_ = Action::NONE;
   Profile last_profile_ = Profile::NORMAL;
   std::uint64_t last_generation_ = 0;
+  Source last_affected_ = Source::UNKNOWN;
   std::uint64_t last_reason_mask_ = FAULT_NONE;
+  std::map<Source, std::uint64_t> recovery_lockout_session_;
+  bool reselect_after_planner_recovery_ = false;
   double last_action_time_s_ = -1.0;
 
   void updateHealth(double now_s);

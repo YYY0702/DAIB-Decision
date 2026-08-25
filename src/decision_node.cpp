@@ -85,6 +85,9 @@ private:
     private_nh_.param("policy/action_ack_timeout_s",
                       policy.action_ack_timeout_s,
                       policy.action_ack_timeout_s);
+    private_nh_.param("policy/recovery_ack_timeout_s",
+                      policy.recovery_ack_timeout_s,
+                      policy.recovery_ack_timeout_s);
     private_nh_.param("policy/action_min_hold_s", policy.action_min_hold_s,
                       policy.action_min_hold_s);
     int planner_failure_limit = static_cast<int>(policy.planner_failure_limit);
@@ -139,6 +142,7 @@ private:
     event.received_at_s = ros::WallTime::now().toSec();
     event.valid_for_s = message->valid_for_s;
     event.generation = message->generation;
+    event.affected = static_cast<Source>(message->affected_source);
     event.reason_mask = message->reason_mask;
     const IngestResult result = core_->ingestEvent(event);
     if (result != IngestResult::ACCEPTED)
@@ -170,6 +174,7 @@ private:
     message.command_id = command.command_id;
     message.action = static_cast<std::uint8_t>(command.action);
     message.target_source = static_cast<std::uint8_t>(command.target);
+    message.affected_source = static_cast<std::uint8_t>(command.affected);
     message.profile = static_cast<std::uint8_t>(command.profile);
     message.target_generation = command.target_generation;
     message.reason_mask = command.reason_mask;
@@ -181,6 +186,7 @@ private:
     command_pub_.publish(message);
     ROS_WARN_STREAM("[ DAIB-Decision ] command=" << toString(command.action)
                     << ", id=" << command.command_id
+                    << ", affected=" << toString(command.affected)
                     << ", generation=" << command.target_generation
                     << ", reason_mask=" << command.reason_mask);
   }

@@ -20,6 +20,7 @@ uint64 mission_id
 uint64 command_id
 uint8 action
 uint8 target_source
+uint8 affected_source
 uint8 profile
 uint64 target_generation
 uint64 reason_mask

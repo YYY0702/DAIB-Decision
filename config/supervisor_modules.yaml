@@ -1,0 +1,27 @@
+rate_hz: 10.0
+status_rate_hz: 2.0
+
+topics:
+  command: /daib_decision/command
+  action_ack: /daib_decision/action_ack
+  module_status: /daib_decision/module_status
+  event: /daib_decision/event
+
+# Supervisor must be the only launcher of modules marked autostart=true.
+# Do not start the same launch file separately or enable roslaunch respawn.
+modules:
+  explorer:
+    source: EXPLORER
+    enabled: true
+    restart_allowed: true
+    autostart: true
+    ready_timeout_s: 8.0
+    command: [roslaunch, daib_explorer, explorer.launch]
+
+  planner:
+    source: PLANNER
+    enabled: true
+    restart_allowed: true
+    autostart: true
+    ready_timeout_s: 10.0
+    command: [roslaunch, ego_planner, daib_single_uav.launch]

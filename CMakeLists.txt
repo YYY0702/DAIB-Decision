@@ -23,6 +23,7 @@ if(NOT DAIB_STANDALONE)
     nav_msgs
     sensor_msgs
     std_msgs
+    xmlrpcpp
     message_generation
   )
 
@@ -38,7 +39,7 @@ if(NOT DAIB_STANDALONE)
   catkin_package(
     INCLUDE_DIRS include
     LIBRARIES daib_decision_core
-    CATKIN_DEPENDS roscpp nav_msgs sensor_msgs std_msgs message_runtime
+    CATKIN_DEPENDS roscpp nav_msgs sensor_msgs std_msgs xmlrpcpp message_runtime
   )
 endif()
 
@@ -65,8 +66,13 @@ if(NOT DAIB_STANDALONE)
                    ${${PROJECT_NAME}_EXPORTED_TARGETS}
                    ${catkin_EXPORTED_TARGETS})
 
+  add_executable(daib_supervisor_node src/supervisor_node.cpp)
+  target_link_libraries(daib_supervisor_node ${catkin_LIBRARIES})
+  add_dependencies(daib_supervisor_node ${${PROJECT_NAME}_EXPORTED_TARGETS}
+                                        ${catkin_EXPORTED_TARGETS})
+
   install(TARGETS daib_decision_core daib_decision_node
-                  daib_legacy_status_adapter_node
+                  daib_legacy_status_adapter_node daib_supervisor_node
     ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

@@ -200,6 +200,135 @@ void testRepeatedBlockageEntersEscape()
         "repeated blockage escalates to escape");
 }
 
+void testHoldThenRecoversExplorerThroughSupervisor()
+{
+  DecisionPolicy policy;
+  policy.action_min_hold_s = 0.0;
+  policy.recovery_ack_timeout_s = 45.0;
+  DecisionCore core(policy);
+  core.ingestStatus(status(Source::LIVO, 1, 0.0));
+  core.ingestStatus(status(Source::PX4, 1, 0.0));
+  core.ingestStatus(status(Source::PLANNER, 1, 0.0));
+  makeExploring(core, 0.0);
+
+  core.ingestEvent(event(Source::EXPLORER, EventType::GOAL_AVAILABLE, 1,
+                         0.05, 7));
+  DecisionCommand initial_goal;
+  check(core.tick(0.1, initial_goal) &&
+            initial_goal.action == Action::ALLOW_GOAL,
+        "initial Explorer generation is authorized");
+  ActionAck goal_ack;
+  goal_ack.decision_session = initial_goal.decision_session;
+  goal_ack.command_id = initial_goal.command_id;
+  goal_ack.source = Source::PLANNER;
+  goal_ack.state = AckState::SUCCEEDED;
+  goal_ack.received_at_s = 0.15;
+  check(core.ingestAck(goal_ack), "initial goal acknowledgement accepted");
+  check(core.state().authorized_generation == 7,
+        "old Explorer generation is recorded");
+
+  ModuleStatus failed_explorer =
+      status(Source::EXPLORER, 2, 0.2, HealthLevel::FAULT);
+  failed_explorer.ready = false;
+  failed_explorer.fault_mask = EXPLORER_STALE;
+  core.ingestStatus(failed_explorer);
+
+  DecisionCommand hold;
+  check(core.tick(0.25, hold), "stale explorer first produces HOLD");
+  check(hold.action == Action::HOLD && hold.target == Source::PX4,
+        "explorer is isolated only after flight HOLD");
+  ActionAck hold_ack;
+  hold_ack.decision_session = hold.decision_session;
+  hold_ack.command_id = hold.command_id;
+  hold_ack.source = Source::PX4;
+  hold_ack.state = AckState::SUCCEEDED;
+  hold_ack.received_at_s = 0.3;
+  check(core.ingestAck(hold_ack), "PX4 HOLD acknowledgement accepted");
+
+  DecisionCommand recover;
+  check(core.tick(0.35, recover), "held aircraft authorizes recovery");
+  check(recover.action == Action::RECOVER_MODULE,
+        "recovery action is explicit");
+  check(recover.target == Source::SUPERVISOR &&
+            recover.affected == Source::EXPLORER,
+        "Supervisor executes recovery for Explorer");
+  check(recover.ack_deadline_s - recover.issued_at_s ==
+            policy.recovery_ack_timeout_s,
+        "recovery uses the extended acknowledgement deadline");
+
+  ModuleStatus restarted_explorer = status(Source::EXPLORER, 1, 0.4);
+  restarted_explorer.session = 2;
+  core.ingestStatus(restarted_explorer);
+  ActionAck recovery_ack;
+  recovery_ack.decision_session = recover.decision_session;
+  recovery_ack.command_id = recover.command_id;
+  recovery_ack.source = Source::SUPERVISOR;
+  recovery_ack.state = AckState::SUCCEEDED;
+  recovery_ack.received_at_s = 0.45;
+  check(core.ingestAck(recovery_ack), "Supervisor recovery ack accepted");
+  check(core.state().authorized_generation == 0,
+        "Explorer restart resets session-local generation authorization");
+
+  Event restarted_goal =
+      event(Source::EXPLORER, EventType::GOAL_AVAILABLE, 1, 0.5, 1);
+  restarted_goal.session = 2;
+  core.ingestEvent(restarted_goal);
+  DecisionCommand reauthorized;
+  check(core.tick(0.55, reauthorized) &&
+            reauthorized.action == Action::ALLOW_GOAL &&
+            reauthorized.target_generation == 1,
+        "new Explorer session can authorize generation one");
+}
+
+void testPlannerRecoveryRequestsFreshGoal()
+{
+  DecisionPolicy policy;
+  policy.action_min_hold_s = 0.0;
+  DecisionCore core(policy);
+  core.ingestStatus(status(Source::LIVO, 1, 0.0));
+  core.ingestStatus(status(Source::PX4, 1, 0.0));
+  core.ingestStatus(status(Source::PLANNER, 1, 0.0));
+  makeExploring(core, 0.0);
+
+  ModuleStatus failed_planner =
+      status(Source::PLANNER, 2, 0.1, HealthLevel::FAULT);
+  failed_planner.ready = false;
+  failed_planner.fault_mask = PLANNER_REPEATED_FAILURE;
+  core.ingestStatus(failed_planner);
+  DecisionCommand hold;
+  check(core.tick(0.2, hold) && hold.action == Action::HOLD,
+        "planner fault first requests HOLD");
+  ActionAck hold_ack;
+  hold_ack.decision_session = hold.decision_session;
+  hold_ack.command_id = hold.command_id;
+  hold_ack.source = Source::PX4;
+  hold_ack.state = AckState::SUCCEEDED;
+  hold_ack.received_at_s = 0.25;
+  core.ingestAck(hold_ack);
+
+  DecisionCommand recover;
+  check(core.tick(0.3, recover) &&
+            recover.action == Action::RECOVER_MODULE &&
+            recover.affected == Source::PLANNER,
+        "Supervisor is authorized to recover Planner");
+  ModuleStatus restarted_planner = status(Source::PLANNER, 1, 0.35);
+  restarted_planner.session = 2;
+  core.ingestStatus(restarted_planner);
+  ActionAck recovery_ack;
+  recovery_ack.decision_session = recover.decision_session;
+  recovery_ack.command_id = recover.command_id;
+  recovery_ack.source = Source::SUPERVISOR;
+  recovery_ack.state = AckState::SUCCEEDED;
+  recovery_ack.received_at_s = 0.4;
+  core.ingestAck(recovery_ack);
+
+  DecisionCommand reselect;
+  check(core.tick(0.45, reselect) &&
+            reselect.action == Action::RESELECT_GOAL &&
+            reselect.target == Source::EXPLORER,
+        "Planner recovery forces a fresh Explorer generation");
+}
+
 }  // namespace
 
 int main()
@@ -210,6 +339,8 @@ int main()
   testResourceProfile();
   testHoldAckTimeoutEscalates();
   testRepeatedBlockageEntersEscape();
+  testHoldThenRecoversExplorerThroughSupervisor();
+  testPlannerRecoveryRequestsFreshGoal();
   if (failures != 0)
   {
     std::cerr << failures << " test assertion(s) failed\n";

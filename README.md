@@ -27,9 +27,25 @@ neural network/NPU/LLM, or infer indoor/outdoor mode.
   current DAIB topics;
 - standalone unit tests that do not require ROS.
 
-The PX4 command executor and external process Supervisor remain explicit
-integration tasks. The compatibility adapter is not a substitute for native
-structured status publishers in the three source repositories.
+The repository also provides `daib_supervisor_node`, an independent process
+lifecycle executor. Decision first arbitrates a safe HOLD and then sends a
+generation-independent `RECOVER_MODULE` command to Supervisor. The command
+separates its executor (`target_source=SUPERVISOR`) from the module being
+recovered (`affected_source=EXPLORER/PLANNER`). Supervisor owns the managed
+`roslaunch` process groups, applies bounded exponential backoff, and reports
+success only after a new producer session remains ready for the configured
+shadow interval.
+
+Recovery also closes the session-local goal identity boundary: an Explorer
+restart resets the previously authorized generation, while a Planner restart
+requests a fresh Explorer goal before trajectory execution resumes. A process
+being alive is therefore not treated as sufficient evidence of task recovery.
+
+Use `launch/supervisor.launch` instead of launching the managed Explorer and
+Planner launch files separately. FAST-LIVO2 and sensor drivers are deliberately
+excluded from transparent in-flight restart. The PX4 command executor remains
+an explicit integration task; the compatibility adapter is not a substitute
+for native structured status publishers in the source repositories.
 
 ## Standalone build and test
 
@@ -47,6 +63,13 @@ Place this repository in a catkin workspace `src` directory, then run:
 catkin build daib_decision
 source devel/setup.bash
 roslaunch daib_decision decision.launch
+```
+
+To let DAIB-Decision own and recover the Explorer/Planner process groups, use
+the combined launch instead of starting those two modules elsewhere:
+
+```bash
+roslaunch daib_decision decision_with_supervisor.launch
 ```
 
 For current bag/chain compatibility without PX4:

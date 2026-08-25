@@ -99,6 +99,7 @@ enum class EventType : std::uint16_t
   PLANNER_FAILURE = 41,
   TRAJECTORY_INVALID = 42,
   MODULE_RECOVERED = 60,
+  MODULE_PROCESS_EXITED = 61,
   OPERATOR_HOLD = 80,
   OPERATOR_RETURN_HOME = 81,
   OPERATOR_LAND = 82,
@@ -123,7 +124,8 @@ enum Fault : std::uint64_t
   PEER_LINK_LOST = 1ULL << 12,
   LOW_BATTERY = 1ULL << 13,
   MODULE_PROCESS_EXITED = 1ULL << 14,
-  ACTION_ACK_TIMEOUT = 1ULL << 15
+  ACTION_ACK_TIMEOUT = 1ULL << 15,
+  RECOVERY_EXHAUSTED = 1ULL << 16
 };
 
 struct ModuleStatus
@@ -152,6 +154,7 @@ struct Event
   double received_at_s = 0.0;
   double valid_for_s = 1.0;
   std::uint64_t generation = 0;
+  Source affected = Source::UNKNOWN;
   std::uint64_t reason_mask = FAULT_NONE;
 };
 
@@ -162,6 +165,7 @@ struct DecisionCommand
   std::uint64_t command_id = 0;
   Action action = Action::NONE;
   Source target = Source::UNKNOWN;
+  Source affected = Source::UNKNOWN;
   Profile profile = Profile::NORMAL;
   std::uint64_t target_generation = 0;
   std::uint64_t reason_mask = FAULT_NONE;
@@ -190,6 +194,7 @@ struct DecisionPolicy
   double peer_timeout_s = 3.0;
   double command_validity_s = 2.0;
   double action_ack_timeout_s = 2.0;
+  double recovery_ack_timeout_s = 45.0;
   double action_min_hold_s = 0.5;
   std::uint32_t planner_failure_limit = 3;
   std::uint32_t blocked_before_escape = 2;

@@ -1,0 +1,10 @@
+<launch>
+  <arg name="config"
+       default="$(find daib_decision)/config/supervisor_modules.yaml"/>
+  <node pkg="daib_decision" type="daib_supervisor_node"
+        name="daib_supervisor" output="screen" required="true">
+    <rosparam command="load"
+              file="$(find daib_decision)/config/recovery.yaml"/>
+    <rosparam command="load" file="$(arg config)"/>
+  </node>
+</launch>

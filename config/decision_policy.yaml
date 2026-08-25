@@ -17,6 +17,8 @@ policy:
   peer_timeout_s: 3.0
   command_validity_s: 2.0
   action_ack_timeout_s: 2.0
+  # Process recovery includes stop, backoff, restart and shadow-ready checks.
+  recovery_ack_timeout_s: 45.0
   action_min_hold_s: 0.5
   planner_failure_limit: 3
   blocked_before_escape: 2

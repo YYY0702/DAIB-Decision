@@ -53,9 +53,36 @@ The legacy adapter does not close this invariant by itself. The Bridge and
 Planner must consume `DaibDecisionCommand` and publish matching ACK/result
 messages before production flight use.
 
+## Bounded process recovery
+
+`daib_supervisor_node` is a separate process in this repository. It consumes
+only commands with `action=RECOVER_MODULE` and
+`target_source=SOURCE_SUPERVISOR`; `affected_source` identifies the managed
+Explorer or Planner process group. An accepted recovery command follows:
+
+```text
+stop process group -> bounded backoff -> start -> new session -> shadow ready
+```
+
+Supervisor returns `ACK_SUCCEEDED` only after the new module heartbeat has a
+higher session, reports `ready=true`, and remains healthy for the configured
+shadow interval. Three failed attempts enter lockout and return
+`RECOVERY_EXHAUSTED`. The recovery acknowledgement deadline is therefore
+separate from ordinary command acknowledgement timeouts.
+
+Explorer generations are local to the producer session. After Explorer
+recovery, Decision resets the old authorized generation so generation one in
+the new session can be authorized. After Planner recovery, Decision asks
+Explorer to reselect and publish a fresh generation rather than replaying the
+pre-fault target implicitly.
+
+FAST-LIVO2 and sensor drivers are not transparent-restart targets. A loss of
+the localization-critical chain requires PX4 safety handling and a new
+localization session before task authorization can resume.
+
 ## Safety limitation
 
-The current repository implements the deterministic decision core and ROS
-contract. The PX4 action adapter and process Supervisor are specified but not
-yet implemented. `legacy_integration.launch` therefore defaults
+The current repository implements the deterministic decision core, ROS
+contract and bounded Supervisor executor. The PX4 action adapter is not yet
+implemented. `legacy_integration.launch` therefore defaults
 `require_px4=false` and is for bag/SITL integration only, not flight.

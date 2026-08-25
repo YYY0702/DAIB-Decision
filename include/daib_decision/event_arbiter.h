@@ -11,6 +11,7 @@ struct ActionCandidate
 {
   Action action = Action::NONE;
   Source target = Source::UNKNOWN;
+  Source affected = Source::UNKNOWN;
   Profile profile = Profile::NORMAL;
   std::uint64_t generation = 0;
   std::uint64_t reason_mask = FAULT_NONE;

@@ -1,0 +1,13 @@
+<launch>
+  <arg name="policy"
+       default="$(find daib_decision)/config/decision_policy.yaml"/>
+  <arg name="supervisor_config"
+       default="$(find daib_decision)/config/supervisor_modules.yaml"/>
+
+  <include file="$(find daib_decision)/launch/decision.launch">
+    <arg name="policy" value="$(arg policy)"/>
+  </include>
+  <include file="$(find daib_decision)/launch/supervisor.launch">
+    <arg name="config" value="$(arg supervisor_config)"/>
+  </include>
+</launch>

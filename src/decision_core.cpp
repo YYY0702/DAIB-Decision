@@ -17,7 +17,14 @@ DecisionCore::DecisionCore(const DecisionPolicy &policy,
 
 IngestResult DecisionCore::ingestStatus(const ModuleStatus &status)
 {
-  return snapshot_.ingest(status);
+  const IngestResult result = snapshot_.ingest(status);
+  const auto lockout = recovery_lockout_session_.find(status.source);
+  if (result == IngestResult::ACCEPTED &&
+      lockout != recovery_lockout_session_.end() &&
+      status.session > lockout->second && status.ready &&
+      status.health != HealthLevel::FAULT)
+    recovery_lockout_session_.erase(lockout);
+  return result;
 }
 
 IngestResult DecisionCore::ingestEvent(const Event &event)
@@ -32,6 +39,19 @@ bool DecisionCore::ingestAck(const ActionAck &ack)
   if (!action_tracker_.hasPending()) return false;
   const DecisionCommand command = action_tracker_.pending();
   if (!action_tracker_.acknowledge(ack)) return false;
+  if (command.action == Action::RECOVER_MODULE &&
+      (ack.state == AckState::FAILED || ack.state == AckState::REJECTED ||
+       ack.state == AckState::TIMED_OUT))
+  {
+    ModuleStatus status;
+    const std::uint64_t failed_session =
+        snapshot_.get(command.affected, status) ? status.session : 0;
+    recovery_lockout_session_[command.affected] = failed_session;
+  }
+  if (command.action == Action::RECOVER_MODULE &&
+      ack.state == AckState::SUCCEEDED &&
+      command.affected == Source::PLANNER)
+    reselect_after_planner_recovery_ = true;
   hfsm_.onAck(command, ack);
   return true;
 }
@@ -87,6 +107,7 @@ bool DecisionCore::sameAsLast(const ActionCandidate &candidate,
   (void)now_s;
   if (candidate.action != last_action_ || candidate.profile != last_profile_ ||
       candidate.generation != last_generation_ ||
+      candidate.affected != last_affected_ ||
       candidate.reason_mask != last_reason_mask_)
     return false;
   return last_action_time_s_ >= 0.0;
@@ -101,12 +122,16 @@ DecisionCommand DecisionCore::makeCommand(const ActionCandidate &candidate,
   command.command_id = next_command_id_++;
   command.action = candidate.action;
   command.target = candidate.target;
+  command.affected = candidate.affected;
   command.profile = candidate.profile;
   command.target_generation = candidate.generation;
   command.reason_mask = candidate.reason_mask;
   command.issued_at_s = now_s;
   command.valid_until_s = now_s + policy_.command_validity_s;
-  command.ack_deadline_s = now_s + policy_.action_ack_timeout_s;
+  command.ack_deadline_s =
+      now_s + (candidate.action == Action::RECOVER_MODULE
+                   ? policy_.recovery_ack_timeout_s
+                   : policy_.action_ack_timeout_s);
   command.requires_ack = candidate.requires_ack;
   return command;
 }
@@ -116,6 +141,18 @@ bool DecisionCore::tick(double now_s, DecisionCommand &command)
   updateHealth(now_s);
   ActionCandidate candidate =
       arbiter_.select(snapshot_, hfsm_.state(), policy_, now_s);
+
+  if (candidate.action == Action::RECOVER_MODULE &&
+      recovery_lockout_session_.count(candidate.affected) != 0)
+    candidate = ActionCandidate{};
+
+  if (candidate.action == Action::NONE && reselect_after_planner_recovery_)
+  {
+    candidate.action = Action::RESELECT_GOAL;
+    candidate.target = Source::EXPLORER;
+    candidate.reason_mask = MODULE_PROCESS_EXITED;
+    candidate.requires_ack = true;
+  }
 
   if (candidate.action == Action::NONE &&
       last_action_ == Action::REDUCE_BUDGET &&
@@ -173,6 +210,9 @@ bool DecisionCore::tick(double now_s, DecisionCommand &command)
     return false;
 
   command = makeCommand(candidate, now_s);
+  if (candidate.action == Action::RESELECT_GOAL &&
+      reselect_after_planner_recovery_)
+    reselect_after_planner_recovery_ = false;
   if (action_tracker_.hasPending()) action_tracker_.clear();
   action_tracker_.start(command);
   hfsm_.onCommand(command);
@@ -180,6 +220,7 @@ bool DecisionCore::tick(double now_s, DecisionCommand &command)
   last_action_ = candidate.action;
   last_profile_ = candidate.profile;
   last_generation_ = candidate.generation;
+  last_affected_ = candidate.affected;
   last_reason_mask_ = candidate.reason_mask;
   last_action_time_s_ = now_s;
   return true;
